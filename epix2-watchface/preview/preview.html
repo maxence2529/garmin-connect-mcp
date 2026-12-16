@@ -1,0 +1,24 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+body{margin:0;background:#111;display:flex;gap:40px;padding:30px;font-family:"Roboto Condensed",Arial Narrow,Arial,sans-serif;color:#ccc}
+figure{margin:0;text-align:center}canvas{border-radius:50%;box-shadow:0 0 0 10px #2a2a2a,0 0 0 13px #555}
+figcaption{margin-top:22px;font-size:15px}</style></head><body>
+<figure><canvas id="a" width="416" height="416"></canvas><figcaption>Mode actif</figcaption></figure>
+<figure><canvas id="b" width="416" height="416"></canvas><figcaption>Always-On (AOD)</figcaption></figure>
+<script>
+const A="#00E5FF",cx=208,cy=208,r=194;
+function txt(c,t,x,y,size,col,align="center",w=500){c.font=`${w} ${size}px "Roboto Condensed",Arial Narrow,Arial`;c.fillStyle=col;c.textAlign=align;c.textBaseline="middle";c.fillText(t,x,y)}
+function arc(c,s,dir,p,col){const rad=d=>-d*Math.PI/180;c.lineWidth=10;c.strokeStyle="#1E1E1E";c.beginPath();c.arc(cx,cy,r,rad(s),rad(s+dir*90),dir<0?false:true);c.stroke();c.strokeStyle=col;c.beginPath();c.arc(cx,cy,r,rad(s),rad(s+dir*90*p),dir<0?false:true);c.stroke()}
+let c=document.getElementById("a").getContext("2d");c.fillStyle="#000";c.fillRect(0,0,416,416);
+arc(c,225,-1,0.72,A);arc(c,315,1,0.68,"#34C759");
+const lx=0.77*(r-40),ly=cy-0.66*(r-40);txt(c,"PAS",cx-lx,ly-13,16,"#8A8A8A");txt(c,"7214",cx-lx,ly+12,22,"#fff");
+txt(c,"BODY",cx+lx,ly-13,16,"#8A8A8A");txt(c,"68",cx+lx,ly+12,22,"#fff");
+c.fillStyle=A;c.beginPath();c.arc(cx-12,36,4,0,7);c.fill();txt(c,"3",cx-2,36,17,"#fff","left");
+txt(c,"MER 16 DÉC",cx,72,22,"#8A8A8A");
+c.font='700 128px "Roboto Condensed",Arial Narrow,Arial';const wh=c.measureText("08").width,wm=c.measureText("42").width,x0=cx-(wh+10+wm)/2;
+txt(c,"08",x0,cy-12,128,"#fff","left",700);txt(c,"42",x0+wh+10,cy-12,128,A,"left",700);txt(c,"37",x0+wh+wm+16,cy+26,17,"#8A8A8A","left");
+[["62","BPM",-112],["1 284","KCAL",0],["4°","TEMP",112]].forEach(([v,l,d])=>{txt(c,v,cx+d,cy+78,26,"#fff");txt(c,l,cx+d,cy+106,15,A)});
+const by=cy+160,bx=cx-34;c.strokeStyle="#8A8A8A";c.lineWidth=1.5;c.strokeRect(bx,by-6.5,26,13);c.fillStyle="#8A8A8A";c.fillRect(bx+26,by-3,3,6);c.fillStyle="#34C759";c.fillRect(bx+2,by-4.5,22*0.81,9);txt(c,"81%",bx+35,by,17,"#fff","left");
+c=document.getElementById("b").getContext("2d");c.fillStyle="#000";c.fillRect(0,0,416,416);
+c.font='700 70px "Roboto Condensed",Arial Narrow,Arial';const w1=c.measureText("08").width,w2=c.measureText("42").width,x1=cx+6-(w1+10+w2)/2;
+txt(c,"08",x1,cy-3,70,"#7A7A7A","left",700);txt(c,"42",x1+w1+10,cy-3,70,"#006773","left",700);txt(c,"MER 16",cx+6,cy+57,16,"#4A4A4A");
+</script></body></html>

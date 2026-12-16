@@ -7,34 +7,58 @@ import Toybox.Math;
 import Toybox.System;
 import Toybox.Time;
 import Toybox.Time.Gregorian;
+import Toybox.UserProfile;
 import Toybox.WatchUi;
 
-// Palette des couleurs d'accent (réglage "Couleur d'accent")
-const ACCENTS = [0x00E5FF, 0xFF7A1A, 0x9BFF3D, 0xFF2D55, 0xFFD60A, 0xBF5AF2] as Array<Number>;
+// ---------------------------------------------------------------------------
+// Dégradés de couleurs pastel : [valeur, couleur, valeur, couleur, ...]
+// La couleur affichée est interpolée entre les deux paliers qui encadrent la
+// valeur. Modifie librement ces tableaux pour changer les teintes.
+// ---------------------------------------------------------------------------
 
-const COLOR_TRACK  = 0x1E1E1E;
-const COLOR_LABEL  = 0x8A8A8A;
-const COLOR_DIM    = 0x5A5A5A;
-const COLOR_GOOD   = 0x34C759;
-const COLOR_MID    = 0xFFC107;
-const COLOR_LOW    = 0xFF3B30;
+// Fréquence cardiaque (bpm) : rouge clair au repos -> rouge foncé vif quand elle monte
+const GRAD_HR = [50, 0xFFC4C4, 90, 0xFF8A8A, 130, 0xF0384A, 170, 0xC40018] as Array<Number>;
+// Body Battery (%) : vert plein -> jaune -> orange -> rouge vide
+const GRAD_BB = [0, 0xFF7B7B, 30, 0xFFB27A, 60, 0xFFE58F, 100, 0x8FE3A3] as Array<Number>;
+// Pas (% de l'objectif) : blanc à 0 pas -> bleu à l'objectif
+const GRAD_STEPS = [0, 0xFFFFFF, 50, 0xBCD8FF, 100, 0x5E9BFF] as Array<Number>;
+// Calories actives (% de l'objectif) : pêche pâle -> orange vif
+const GRAD_CAL = [0, 0xFFEBD1, 50, 0xFFC58A, 100, 0xFF9640] as Array<Number>;
+// Batterie montre (%) : vert -> jaune -> orange -> rouge
+const GRAD_BATT = [10, 0xFF6B6B, 30, 0xFFA868, 55, 0xFFE07A, 85, 0x8FE3A3] as Array<Number>;
 
-//! Cadran "Epix Pulse" pour Garmin Epix 2 / Epix Pro (AMOLED).
-//! - Heure XXL (heures blanches, minutes en couleur d'accent) + secondes
-//! - Arc gauche : progression des pas vers l'objectif
-//! - Arc droit  : Body Battery
-//! - Ligne de données : fréquence cardiaque, calories, température
-//! - Date, notifications / connexion téléphone, batterie
-//! - Mode Always-On économe et anti-marquage (< 10 % de pixels, décalage chaque minute)
+const HR_MIN = 40;    // bas de l'arc FC
+const HR_MAX = 180;   // arc FC plein
+
+const COLOR_TIME  = 0xFFF4E3; // crème
+const COLOR_DATE  = 0xE8E2D8;
+const COLOR_INK   = 0x1B1B1B; // texte dans les pastilles
+const COLOR_DOTS  = 0x9A9A9A;
+
+const ARC_SWEEP = 72;          // longueur angulaire de chaque arc
+const TIME_LINE_SPACING = 0.80; // écart vertical heures/minutes (x hauteur de police)
+
+//! Cadran "Epix Pastel" — 4 arcs en quadrants dont la couleur suit la donnée.
+//!   haut-gauche : fréquence cardiaque   haut-droite : Body Battery
+//!   bas-gauche  : calories actives      bas-droite  : pas
+//!   haut        : batterie de la montre  centre : heure empilée + date
 class EpixFaceView extends WatchUi.WatchFace {
 
     private var _awake as Boolean = true;
+    private var _iconHeart as WatchUi.BitmapResource?;
+    private var _iconBolt as WatchUi.BitmapResource?;
+    private var _iconFlame as WatchUi.BitmapResource?;
+    private var _iconSteps as WatchUi.BitmapResource?;
 
     function initialize() {
         WatchFace.initialize();
     }
 
     function onLayout(dc as Dc) as Void {
+        _iconHeart = WatchUi.loadResource(Rez.Drawables.IconHeart) as WatchUi.BitmapResource;
+        _iconBolt  = WatchUi.loadResource(Rez.Drawables.IconBolt) as WatchUi.BitmapResource;
+        _iconFlame = WatchUi.loadResource(Rez.Drawables.IconFlame) as WatchUi.BitmapResource;
+        _iconSteps = WatchUi.loadResource(Rez.Drawables.IconSteps) as WatchUi.BitmapResource;
     }
 
     function onEnterSleep() as Void {
@@ -55,29 +79,46 @@ class EpixFaceView extends WatchUi.WatchFace {
         }
 
         var w = dc.getWidth();
-        var h = dc.getHeight();
         var cx = w / 2;
-        var cy = h / 2;
-        var s = w / 416.0; // facteur d'échelle (Epix 2 = 416 px, Pro 42 = 390, Pro 51 = 454)
+        var cy = dc.getHeight() / 2;
+        var s = w / 416.0; // Epix 2 = 416 px ; Pro 42 = 390 ; Pro 51 = 454
 
         var settings = System.getDeviceSettings();
         var clock = System.getClockTime();
-        var accent = getAccent();
 
         var burnIn = (settings has :requiresBurnInProtection) && settings.requiresBurnInProtection;
         if (!_awake && burnIn) {
-            drawAlwaysOn(dc, clock, settings, cx, cy, s, accent);
+            drawAlwaysOn(dc, clock, settings, cx, cy, s);
             return;
         }
 
+        var r = (w / 2) - (24 * s);
+        var pen = (17 * s).toNumber();
+
+        // ---- Fréquence cardiaque (haut-gauche) ----------------------------
+        var hr = getHeartRate();
+        var hrPct = hr == null ? 0.0 : (hr - HR_MIN).toFloat() / (HR_MAX - HR_MIN);
+        var hrColor = hr == null ? 0xFFC4C4 : gradient(GRAD_HR, hr.toFloat());
+        drawQuadrant(dc, cx, cy, r, pen, s, 100, 1, hrPct, hrColor,
+            _iconHeart, hr == null ? "--" : hr.toString());
+
+        // ---- Body Battery (haut-droite) -----------------------------------
+        var bb = getBodyBattery();
+        var bbPct = bb == null ? 0.0 : bb / 100.0;
+        var bbColor = bb == null ? 0x8FE3A3 : gradient(GRAD_BB, bb.toFloat());
+        drawQuadrant(dc, cx, cy, r, pen, s, 80, -1, bbPct, bbColor,
+            _iconBolt, bb == null ? "--" : bb.toString());
+
+        // ---- Calories actives (bas-gauche) ---------------------------------
         var actInfo = ActivityMonitor.getInfo();
+        var cal = getActiveCalories(actInfo, clock);
+        var calGoal = getNumberProp("ActiveCalGoal", 500);
+        var calPct = cal == null ? 0.0 : cal.toFloat() / calGoal;
+        var calColor = gradient(GRAD_CAL, calPct * 100.0);
+        drawQuadrant(dc, cx, cy, r, pen, s, 260, -1, calPct, calColor,
+            _iconFlame, cal == null ? "--" : cal.toString());
 
-        // --- Arcs extérieurs -------------------------------------------------
-        var r = (w / 2) - (14 * s);
-        var pen = (10 * s).toNumber();
-        if (pen < 4) { pen = 4; }
-
-        // Pas (gauche, de bas en haut)
+        // ---- Pas (bas-droite) ---------------------------------------------
         var steps = 0;
         var stepGoal = 10000;
         if (actInfo != null) {
@@ -85,198 +126,173 @@ class EpixFaceView extends WatchUi.WatchFace {
             if (actInfo.stepGoal != null && actInfo.stepGoal > 0) { stepGoal = actInfo.stepGoal; }
         }
         var stepPct = steps.toFloat() / stepGoal;
-        drawArcGauge(dc, cx, cy, r, pen, 225, Graphics.ARC_CLOCKWISE, stepPct,
-            stepPct >= 1.0 ? COLOR_GOOD : accent);
+        drawQuadrant(dc, cx, cy, r, pen, s, 280, 1, stepPct, gradient(GRAD_STEPS, stepPct * 100.0),
+            _iconSteps, formatThousands(steps));
 
-        // Body Battery (droite, de bas en haut)
-        var bb = getBodyBattery();
-        var bbPct = bb == null ? 0.0 : bb.toFloat() / 100.0;
-        drawArcGauge(dc, cx, cy, r, pen, 315, Graphics.ARC_COUNTER_CLOCKWISE, bbPct, levelColor(bb));
+        // ---- Batterie montre (haut) ---------------------------------------
+        drawBattery(dc, cx, cy - (136 * s), s);
 
-        // Libellés en haut des arcs
-        var lx = (0.77 * (r - 40 * s)).toNumber();
-        var ly = cy - (0.66 * (r - 40 * s));
-        drawLabelValue(dc, cx - lx, ly, "PAS", formatSteps(steps), Graphics.COLOR_WHITE);
-        drawLabelValue(dc, cx + lx, ly, "BODY", bb == null ? "--" : bb.toString(), Graphics.COLOR_WHITE);
+        // ---- Heure empilée + date -----------------------------------------
+        drawStackedTime(dc, clock, settings, cx, cy + (2 * s), s, Graphics.FONT_NUMBER_THAI_HOT,
+            COLOR_TIME, true);
 
-        // --- Statut (téléphone + notifications) ------------------------------
-        var topY = cy - (172 * s);
-        var dotColor = settings.phoneConnected ? accent : COLOR_DIM;
-        dc.setColor(dotColor, Graphics.COLOR_TRANSPARENT);
-        var notif = settings.notificationCount;
-        if (notif != null && notif > 0) {
-            var txt = notif.toString();
-            var tw = dc.getTextWidthInPixels(txt, Graphics.FONT_XTINY);
-            var startX = cx - ((tw + 14 * s) / 2);
-            dc.fillCircle(startX + 4 * s, topY, 4 * s);
-            dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(startX + 14 * s, topY, Graphics.FONT_XTINY, txt,
-                Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
-        } else {
-            dc.fillCircle(cx, topY, 4 * s);
-        }
-
-        // --- Date ------------------------------------------------------------
         var info = Gregorian.info(Time.now(), Time.FORMAT_MEDIUM);
         var dateStr = Lang.format("$1$ $2$ $3$", [
             (info.day_of_week as String).toUpper(), info.day, (info.month as String).toUpper()
         ]);
-        dc.setColor(COLOR_LABEL, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, cy - (136 * s), Graphics.FONT_TINY, dateStr,
+        dc.setColor(COLOR_DATE, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx, cy + (136 * s), Graphics.FONT_SMALL, dateStr,
             Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
-
-        // --- Heure -----------------------------------------------------------
-        var showSec = getBoolProp("ShowSeconds", true) && _awake;
-        drawTime(dc, clock, settings, cx, cy - (12 * s), s, accent,
-            Graphics.FONT_NUMBER_THAI_HOT, Graphics.COLOR_WHITE, accent, showSec);
-
-        // --- Ligne de données ------------------------------------------------
-        var rowY = cy + (78 * s);
-        var dx = (112 * s).toNumber();
-        var cal = (actInfo != null && actInfo.calories != null) ? actInfo.calories.toString() : "--";
-        drawField(dc, cx - dx, rowY, s, getHeartRate(), "BPM", accent);
-        drawField(dc, cx, rowY, s, cal, "KCAL", accent);
-        drawField(dc, cx + dx, rowY, s, getTemperature(settings), "TEMP", accent);
-
-        // --- Batterie --------------------------------------------------------
-        drawBattery(dc, cx, cy + (160 * s), s);
     }
 
-    // ===================================================================
-    // Mode Always-On (AMOLED) : minimal, gris, décalé chaque minute
-    // ===================================================================
+    // =======================================================================
+    // Always-On : heure seule, grisée et décalée chaque minute (anti-marquage)
+    // =======================================================================
     private function drawAlwaysOn(dc as Dc, clock as System.ClockTime, settings as System.DeviceSettings,
-                                  cx as Number, cy as Number, s as Float, accent as Number) as Void {
-        // Décalage pseudo-aléatoire de ±12 px pour éviter le marquage
+                                  cx as Number, cy as Number, s as Float) as Void {
         var ox = (((clock.min * 7) % 9) - 4) * 3 * s;
         var oy = (((clock.min * 5) % 9) - 4) * 3 * s;
-        drawTime(dc, clock, settings, cx + ox, cy + oy, s, accent,
-            Graphics.FONT_NUMBER_MEDIUM, 0x7A7A7A, dimColor(accent), false);
-
-        var info = Gregorian.info(Time.now(), Time.FORMAT_MEDIUM);
-        var dateStr = Lang.format("$1$ $2$", [(info.day_of_week as String).toUpper(), info.day]);
-        dc.setColor(0x4A4A4A, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx + ox, cy + oy + 60 * s, Graphics.FONT_XTINY, dateStr,
-            Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        drawStackedTime(dc, clock, settings, cx + ox, cy + oy, s, Graphics.FONT_NUMBER_MEDIUM,
+            0x6E6A64, false);
     }
 
-    // ===================================================================
-    // Éléments de dessin
-    // ===================================================================
+    // =======================================================================
+    // Dessin
+    // =======================================================================
 
-    private function drawTime(dc as Dc, clock as System.ClockTime, settings as System.DeviceSettings,
-                              cx as Numeric, cy as Numeric, s as Float, accent as Number,
-                              font as Graphics.FontType, hourColor as Number, minColor as Number,
-                              showSec as Boolean) as Void {
-        var hour = clock.hour;
-        var hStr;
-        if (settings.is24Hour) {
-            hStr = hour.format("%02d");
-        } else {
-            hour = hour % 12;
-            if (hour == 0) { hour = 12; }
-            hStr = hour.format("%d");
-        }
-        var mStr = clock.min.format("%02d");
-
-        var gap = 10 * s;
-        var wh = dc.getTextWidthInPixels(hStr, font);
-        var wm = dc.getTextWidthInPixels(mStr, font);
-        var x0 = cx - ((wh + gap + wm) / 2);
-        var just = Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER;
-
-        dc.setColor(hourColor, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(x0, cy, font, hStr, just);
-        dc.setColor(minColor, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(x0 + wh + gap, cy, font, mStr, just);
-
-        if (showSec) {
-            dc.setColor(COLOR_LABEL, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(x0 + wh + gap + wm + 6 * s, cy + 38 * s, Graphics.FONT_XTINY,
-                clock.sec.format("%02d"), just);
-        }
-    }
-
-    private function drawArcGauge(dc as Dc, cx as Number, cy as Number, r as Numeric, pen as Number,
-                                  start as Number, dir as Graphics.ArcDirection, pct as Float,
-                                  color as Number) as Void {
-        var sweep = 90;
-        var sign = (dir == Graphics.ARC_CLOCKWISE) ? -1 : 1;
+    //! Un arc de quadrant : piste atténuée + remplissage coloré + pastille.
+    //! start = angle (degrés, 0 = 3 h, sens trigo) du côté de l'axe vertical,
+    //! dir = +1 (sens trigo) ou -1 (sens horaire) vers le côté de la montre.
+    private function drawQuadrant(dc as Dc, cx as Number, cy as Number, r as Numeric, pen as Number,
+                                  s as Float, start as Number, dir as Number, pct as Float,
+                                  color as Number, icon as WatchUi.BitmapResource?, value as String) as Void {
+        if (pct < 0.0) { pct = 0.0; }
+        if (pct > 1.0) { pct = 1.0; }
+        var arcDir = dir > 0 ? Graphics.ARC_COUNTER_CLOCKWISE : Graphics.ARC_CLOCKWISE;
         dc.setPenWidth(pen);
 
-        dc.setColor(COLOR_TRACK, Graphics.COLOR_TRANSPARENT);
-        dc.drawArc(cx, cy, r, dir, start, norm(start + sign * sweep));
+        // Piste : même teinte, très assombrie
+        var track = scaleColor(color, 26);
+        dc.setColor(track, Graphics.COLOR_TRANSPARENT);
+        dc.drawArc(cx, cy, r, arcDir, start, norm(start + dir * ARC_SWEEP));
+        roundCap(dc, cx, cy, r, start, pen);
+        roundCap(dc, cx, cy, r, start + dir * ARC_SWEEP, pen);
 
-        if (pct > 1.0) { pct = 1.0; }
-        var deg = (sweep * pct).toNumber();
-        if (deg >= 1) { // un arc start == end dessinerait un cercle complet
-            dc.setColor(color, Graphics.COLOR_TRANSPARENT);
-            dc.drawArc(cx, cy, r, dir, start, norm(start + sign * deg));
-        }
-        dc.setPenWidth(1);
-    }
-
-    private function drawLabelValue(dc as Dc, x as Number, y as Numeric, label as String,
-                                    value as String, color as Number) as Void {
-        dc.setColor(COLOR_LABEL, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(x, y - 13 * (dc.getWidth() / 416.0), Graphics.FONT_XTINY, label,
-            Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        // Remplissage
+        var deg = (ARC_SWEEP * pct).toNumber();
         dc.setColor(color, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(x, y + 12 * (dc.getWidth() / 416.0), Graphics.FONT_TINY, value,
-            Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        if (deg >= 1) {
+            dc.drawArc(cx, cy, r, arcDir, start, norm(start + dir * deg));
+            roundCap(dc, cx, cy, r, start + dir * deg, pen);
+        }
+        roundCap(dc, cx, cy, r, start, pen);
+        dc.setPenWidth(1);
+
+        // Pastille posée sur le début de l'arc
+        var a = Math.toRadians(start + dir * 16);
+        var px = cx + r * Math.cos(a);
+        var py = cy - r * Math.sin(a);
+        var font = Graphics.FONT_XTINY;
+        var iconW = icon == null ? 0 : icon.getWidth();
+        var tw = dc.getTextWidthInPixels(value, font);
+        var gap = 4 * s;
+        var padX = 9 * s;
+        var pw = padX * 2 + iconW + gap + tw;
+        var ph = 30 * s;
+        var x0 = px - pw / 2;
+        // Garde la pastille entièrement à l'intérieur de l'écran rond
+        var screenR = cx.toFloat();
+        var dy = (py - cy).abs() + ph / 4; // coins arrondis : marge réduite
+        if (dy < screenR) {
+            var halfW = Math.sqrt(screenR * screenR - dy * dy) - 6 * s;
+            if (x0 + pw > cx + halfW) { x0 = cx + halfW - pw; }
+            if (x0 < cx - halfW) { x0 = cx - halfW; }
+        }
+
+        dc.setColor(color, Graphics.COLOR_TRANSPARENT);
+        dc.fillRoundedRectangle(x0, py - ph / 2, pw, ph, ph / 2);
+        if (icon != null) {
+            dc.drawBitmap(x0 + padX, py - icon.getHeight() / 2, icon);
+        }
+        dc.setColor(COLOR_INK, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(x0 + padX + iconW + gap, py, font, value,
+            Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 
-    private function drawField(dc as Dc, x as Number, y as Numeric, s as Float, value as String,
-                               label as String, accent as Number) as Void {
-        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(x, y, Graphics.FONT_SMALL, value,
-            Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
-        dc.setColor(accent, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(x, y + 28 * s, Graphics.FONT_XTINY, label,
-            Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+    private function roundCap(dc as Dc, cx as Number, cy as Number, r as Numeric, deg as Number, pen as Number) as Void {
+        var a = Math.toRadians(deg);
+        dc.fillCircle(cx + r * Math.cos(a), cy - r * Math.sin(a), pen / 2.0);
+    }
+
+    private function drawStackedTime(dc as Dc, clock as System.ClockTime, settings as System.DeviceSettings,
+                                     cx as Numeric, cy as Numeric, s as Float, font as Graphics.FontType,
+                                     color as Number, dots as Boolean) as Void {
+        var hour = clock.hour;
+        if (!settings.is24Hour) {
+            hour = hour % 12;
+            if (hour == 0) { hour = 12; }
+        }
+        var hStr = hour.format("%02d");
+        var mStr = clock.min.format("%02d");
+        var step = dc.getFontHeight(font) * TIME_LINE_SPACING / 2;
+        var just = Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER;
+
+        dc.setColor(color, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx, cy - step, font, hStr, just);
+        dc.drawText(cx, cy + step, font, mStr, just);
+
+        if (dots) {
+            // Les deux points façon "deux-points", à droite des chiffres
+            var wMax = dc.getTextWidthInPixels(hStr, font);
+            var wm = dc.getTextWidthInPixels(mStr, font);
+            if (wm > wMax) { wMax = wm; }
+            var dx = cx + wMax / 2 + 18 * s;
+            dc.setColor(COLOR_DOTS, Graphics.COLOR_TRANSPARENT);
+            dc.fillCircle(dx, cy - 16 * s, 8 * s);
+            dc.fillCircle(dx, cy + 16 * s, 8 * s);
+        }
     }
 
     private function drawBattery(dc as Dc, cx as Number, y as Numeric, s as Float) as Void {
         var pct = System.getSystemStats().battery;
+        var color = gradient(GRAD_BATT, pct);
         var txt = pct.toNumber().toString() + "%";
-        var bw = 26 * s;
-        var bh = 13 * s;
-        var tw = dc.getTextWidthInPixels(txt, Graphics.FONT_XTINY);
+        var font = Graphics.FONT_XTINY;
+        var bw = 24 * s;
+        var bh = 12 * s;
+        var tw = dc.getTextWidthInPixels(txt, font);
         var total = bw + 3 * s + 6 * s + tw;
         var x = cx - total / 2;
-        var color = levelColor(pct.toNumber());
 
-        dc.setColor(COLOR_LABEL, Graphics.COLOR_TRANSPARENT);
-        dc.setPenWidth(1);
-        dc.drawRoundedRectangle(x, y - bh / 2, bw, bh, 2);
-        dc.fillRectangle(x + bw, y - bh / 4, 3 * s, bh / 2);
         dc.setColor(color, Graphics.COLOR_TRANSPARENT);
-        var fill = (bw - 4) * pct / 100.0;
+        dc.setPenWidth((2 * s).toNumber());
+        dc.drawRoundedRectangle(x, y - bh / 2, bw, bh, 3 * s);
+        dc.setPenWidth(1);
+        dc.fillRectangle(x + bw, y - bh / 4, 3 * s, bh / 2);
+        var fill = (bw - 6 * s) * pct / 100.0;
         if (fill > 0) {
-            dc.fillRectangle(x + 2, y - bh / 2 + 2, fill, bh - 4);
+            dc.fillRectangle(x + 3 * s, y - bh / 2 + 3 * s, fill, bh - 6 * s);
         }
-        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(x + bw + 9 * s, y, Graphics.FONT_XTINY, txt,
+        dc.drawText(x + bw + 9 * s, y, font, txt,
             Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 
-    // ===================================================================
+    // =======================================================================
     // Données
-    // ===================================================================
+    // =======================================================================
 
-    private function getHeartRate() as String {
-        var hr = null;
+    private function getHeartRate() as Number? {
         var ai = Activity.getActivityInfo();
         if (ai != null && ai.currentHeartRate != null) {
-            hr = ai.currentHeartRate;
-        } else if (ActivityMonitor has :getHeartRateHistory) {
-            var it = ActivityMonitor.getHeartRateHistory(1, true);
-            var sample = it.next();
+            return ai.currentHeartRate;
+        }
+        if (ActivityMonitor has :getHeartRateHistory) {
+            var sample = ActivityMonitor.getHeartRateHistory(1, true).next();
             if (sample != null && sample.heartRate != ActivityMonitor.INVALID_HR_SAMPLE) {
-                hr = sample.heartRate;
+                return sample.heartRate;
             }
         }
-        return hr == null ? "--" : hr.toString();
+        return null;
     }
 
     private function getBodyBattery() as Number? {
@@ -292,44 +308,59 @@ class EpixFaceView extends WatchUi.WatchFace {
         return null;
     }
 
-    private function getTemperature(settings as System.DeviceSettings) as String {
-        if (Toybox has :Weather) {
-            var cond = Toybox.Weather.getCurrentConditions();
-            if (cond != null && cond.temperature != null) {
-                var t = cond.temperature.toFloat();
-                if (settings.temperatureUnits == System.UNIT_STATUTE) {
-                    t = t * 9.0 / 5.0 + 32.0;
-                }
-                return Math.round(t).toNumber().toString() + "°";
+    //! Calories actives = calories totales du jour - métabolisme de base écoulé
+    //! (formule Mifflin-St Jeor, comme Garmin). Connect IQ ne fournit que le total.
+    private function getActiveCalories(info as ActivityMonitor.Info?, clock as System.ClockTime) as Number? {
+        if (info == null || info.calories == null) { return null; }
+        var p = UserProfile.getProfile();
+        if (p == null || p.weight == null || p.height == null || p.birthYear == null) {
+            return null;
+        }
+        var age = Gregorian.info(Time.now(), Time.FORMAT_SHORT).year - p.birthYear;
+        var bmr = 10.0 * (p.weight / 1000.0) + 6.25 * p.height - 5.0 * age
+            + (p.gender == UserProfile.GENDER_MALE ? 5.0 : -161.0);
+        var minutes = clock.hour * 60 + clock.min;
+        var active = info.calories - bmr * minutes / 1440.0;
+        return active > 0 ? active.toNumber() : 0;
+    }
+
+    // =======================================================================
+    // Utilitaires
+    // =======================================================================
+
+    //! Interpole une couleur dans un dégradé [v0, c0, v1, c1, ...]
+    private function gradient(stops as Array<Number>, v as Float) as Number {
+        var n = stops.size();
+        if (v <= stops[0]) { return stops[1]; }
+        if (v >= stops[n - 2]) { return stops[n - 1]; }
+        for (var i = 0; i < n - 2; i += 2) {
+            var v0 = stops[i];
+            var v1 = stops[i + 2];
+            if (v >= v0 && v <= v1) {
+                var t = (v - v0) / (v1 - v0).toFloat();
+                return mix(stops[i + 1], stops[i + 3], t);
             }
         }
-        return "--";
+        return stops[n - 1];
     }
 
-    // ===================================================================
-    // Utilitaires
-    // ===================================================================
-
-    private function formatSteps(steps as Number) as String {
-        if (steps >= 10000) {
-            return (steps / 1000.0).format("%.1f") + "k";
-        }
-        return steps.toString();
+    private function mix(a as Number, b as Number, t as Float) as Number {
+        var r = (((a >> 16) & 0xFF) + (((b >> 16) & 0xFF) - ((a >> 16) & 0xFF)) * t).toNumber();
+        var g = (((a >> 8) & 0xFF) + (((b >> 8) & 0xFF) - ((a >> 8) & 0xFF)) * t).toNumber();
+        var bl = ((a & 0xFF) + ((b & 0xFF) - (a & 0xFF)) * t).toNumber();
+        return (r << 16) | (g << 8) | bl;
     }
 
-    private function levelColor(v as Number?) as Number {
-        if (v == null) { return COLOR_DIM; }
-        if (v > 50) { return COLOR_GOOD; }
-        if (v > 25) { return COLOR_MID; }
-        return COLOR_LOW;
-    }
-
-    private function dimColor(c as Number) as Number {
-        // Accent à ~45 % de luminosité pour l'Always-On
-        var r = ((c >> 16) & 0xFF) * 45 / 100;
-        var g = ((c >> 8) & 0xFF) * 45 / 100;
-        var b = (c & 0xFF) * 45 / 100;
+    private function scaleColor(c as Number, percent as Number) as Number {
+        var r = ((c >> 16) & 0xFF) * percent / 100;
+        var g = ((c >> 8) & 0xFF) * percent / 100;
+        var b = (c & 0xFF) * percent / 100;
         return (r << 16) | (g << 8) | b;
+    }
+
+    private function formatThousands(n as Number) as String {
+        if (n < 1000) { return n.toString(); }
+        return (n / 1000).toString() + "," + (n % 1000).format("%03d");
     }
 
     private function norm(deg as Number) as Number {
@@ -337,16 +368,8 @@ class EpixFaceView extends WatchUi.WatchFace {
         return d < 0 ? d + 360 : d;
     }
 
-    private function getAccent() as Number {
-        var idx = Application.Properties.getValue("AccentColor");
-        if (idx instanceof Number && idx >= 0 && idx < ACCENTS.size()) {
-            return ACCENTS[idx];
-        }
-        return ACCENTS[0];
-    }
-
-    private function getBoolProp(key as String, def as Boolean) as Boolean {
+    private function getNumberProp(key as String, def as Number) as Number {
         var v = Application.Properties.getValue(key);
-        return (v instanceof Boolean) ? v : def;
+        return (v instanceof Number && v > 0) ? v : def;
     }
 }

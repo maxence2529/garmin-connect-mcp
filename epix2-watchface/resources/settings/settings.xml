@@ -1,15 +1,5 @@
 <settings>
-    <setting propertyKey="@Properties.AccentColor" title="@Strings.AccentTitle">
-        <settingConfig type="list">
-            <listEntry value="0">@Strings.Cyan</listEntry>
-            <listEntry value="1">@Strings.Orange</listEntry>
-            <listEntry value="2">@Strings.Lime</listEntry>
-            <listEntry value="3">@Strings.Red</listEntry>
-            <listEntry value="4">@Strings.Yellow</listEntry>
-            <listEntry value="5">@Strings.Violet</listEntry>
-        </settingConfig>
-    </setting>
-    <setting propertyKey="@Properties.ShowSeconds" title="@Strings.SecondsTitle">
-        <settingConfig type="boolean"/>
+    <setting propertyKey="@Properties.ActiveCalGoal" title="@Strings.CalGoalTitle">
+        <settingConfig type="numeric" min="100" max="3000"/>
     </setting>
 </settings>

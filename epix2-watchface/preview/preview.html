@@ -1,24 +1,42 @@
 <!DOCTYPE html><html><head><meta charset="utf-8"><style>
-body{margin:0;background:#111;display:flex;gap:40px;padding:30px;font-family:"Roboto Condensed",Arial Narrow,Arial,sans-serif;color:#ccc}
-figure{margin:0;text-align:center}canvas{border-radius:50%;box-shadow:0 0 0 10px #2a2a2a,0 0 0 13px #555}
-figcaption{margin-top:22px;font-size:15px}</style></head><body>
-<figure><canvas id="a" width="416" height="416"></canvas><figcaption>Mode actif</figcaption></figure>
-<figure><canvas id="b" width="416" height="416"></canvas><figcaption>Always-On (AOD)</figcaption></figure>
+body{margin:0;background:#111;display:flex;gap:34px;padding:28px;font-family:"Roboto Condensed",Arial Narrow,Arial,sans-serif;color:#ccc}
+figure{margin:0;text-align:center}canvas{border-radius:50%;box-shadow:0 0 0 9px #262626,0 0 0 12px #4a4a4a;width:340px;height:340px}
+figcaption{margin-top:20px;font-size:15px;line-height:1.4}</style></head><body>
 <script>
-const A="#00E5FF",cx=208,cy=208,r=194;
-function txt(c,t,x,y,size,col,align="center",w=500){c.font=`${w} ${size}px "Roboto Condensed",Arial Narrow,Arial`;c.fillStyle=col;c.textAlign=align;c.textBaseline="middle";c.fillText(t,x,y)}
-function arc(c,s,dir,p,col){const rad=d=>-d*Math.PI/180;c.lineWidth=10;c.strokeStyle="#1E1E1E";c.beginPath();c.arc(cx,cy,r,rad(s),rad(s+dir*90),dir<0?false:true);c.stroke();c.strokeStyle=col;c.beginPath();c.arc(cx,cy,r,rad(s),rad(s+dir*90*p),dir<0?false:true);c.stroke()}
-let c=document.getElementById("a").getContext("2d");c.fillStyle="#000";c.fillRect(0,0,416,416);
-arc(c,225,-1,0.72,A);arc(c,315,1,0.68,"#34C759");
-const lx=0.77*(r-40),ly=cy-0.66*(r-40);txt(c,"PAS",cx-lx,ly-13,16,"#8A8A8A");txt(c,"7214",cx-lx,ly+12,22,"#fff");
-txt(c,"BODY",cx+lx,ly-13,16,"#8A8A8A");txt(c,"68",cx+lx,ly+12,22,"#fff");
-c.fillStyle=A;c.beginPath();c.arc(cx-12,36,4,0,7);c.fill();txt(c,"3",cx-2,36,17,"#fff","left");
-txt(c,"MER 16 DÉC",cx,72,22,"#8A8A8A");
-c.font='700 128px "Roboto Condensed",Arial Narrow,Arial';const wh=c.measureText("08").width,wm=c.measureText("42").width,x0=cx-(wh+10+wm)/2;
-txt(c,"08",x0,cy-12,128,"#fff","left",700);txt(c,"42",x0+wh+10,cy-12,128,A,"left",700);txt(c,"37",x0+wh+wm+16,cy+26,17,"#8A8A8A","left");
-[["62","BPM",-112],["1 284","KCAL",0],["4°","TEMP",112]].forEach(([v,l,d])=>{txt(c,v,cx+d,cy+78,26,"#fff");txt(c,l,cx+d,cy+106,15,A)});
-const by=cy+160,bx=cx-34;c.strokeStyle="#8A8A8A";c.lineWidth=1.5;c.strokeRect(bx,by-6.5,26,13);c.fillStyle="#8A8A8A";c.fillRect(bx+26,by-3,3,6);c.fillStyle="#34C759";c.fillRect(bx+2,by-4.5,22*0.81,9);txt(c,"81%",bx+35,by,17,"#fff","left");
-c=document.getElementById("b").getContext("2d");c.fillStyle="#000";c.fillRect(0,0,416,416);
-c.font='700 70px "Roboto Condensed",Arial Narrow,Arial';const w1=c.measureText("08").width,w2=c.measureText("42").width,x1=cx+6-(w1+10+w2)/2;
-txt(c,"08",x1,cy-3,70,"#7A7A7A","left",700);txt(c,"42",x1+w1+10,cy-3,70,"#006773","left",700);txt(c,"MER 16",cx+6,cy+57,16,"#4A4A4A");
-</script></body></html>
+// Même logique que EpixFaceView.mc
+const G={HR:[50,0xFFC4C4,90,0xFF8A8A,130,0xF0384A,170,0xC40018],BB:[0,0xFF7B7B,30,0xFFB27A,60,0xFFE58F,100,0x8FE3A3],
+ST:[0,0xFFFFFF,50,0xBCD8FF,100,0x5E9BFF],CAL:[0,0xFFEBD1,50,0xFFC58A,100,0xFF9640],BAT:[10,0xFF6B6B,30,0xFFA868,55,0xFFE07A,85,0x8FE3A3]};
+const mix=(a,b,t)=>[16,8,0].reduce((o,sh)=>o|(Math.round(((a>>sh)&255)+(((b>>sh)&255)-((a>>sh)&255))*t)<<sh),0);
+function grad(s,v){const n=s.length;if(v<=s[0])return s[1];if(v>=s[n-2])return s[n-1];for(let i=0;i<n-2;i+=2)if(v>=s[i]&&v<=s[i+2])return mix(s[i+1],s[i+3],(v-s[i])/(s[i+2]-s[i]));}
+const hex=c=>"#"+c.toString(16).padStart(6,"0"),scale=(c,p)=>[16,8,0].reduce((o,sh)=>o|(Math.floor(((c>>sh)&255)*p/100)<<sh),0);
+const icons={heart:"♥",bolt:"⚡",flame:"🔥",steps:"👣"};
+const cx=208,cy=208,r=184,pen=17,SW=72;
+function T(c,t,x,y,sz,col,al="center",w=500){c.font=`${w} ${sz}px "Roboto Condensed",Arial Narrow,Arial`;c.fillStyle=col;c.textAlign=al;c.textBaseline="middle";c.fillText(t,x,y)}
+function cap(c,d){const a=d*Math.PI/180;c.beginPath();c.arc(cx+r*Math.cos(a),cy-r*Math.sin(a),pen/2,0,7);c.fill()}
+function quad(c,start,dir,pct,col,ic,val){pct=Math.max(0,Math.min(1,pct));const R=d=>-d*Math.PI/180;c.lineWidth=pen;
+ c.strokeStyle=c.fillStyle=hex(scale(col,26));c.beginPath();c.arc(cx,cy,r,R(start),R(start+dir*SW),dir>0);c.stroke();cap(c,start);cap(c,start+dir*SW);
+ c.strokeStyle=c.fillStyle=hex(col);const d=Math.floor(SW*pct);if(d>=1){c.beginPath();c.arc(cx,cy,r,R(start),R(start+dir*d),dir>0);c.stroke();cap(c,start+dir*d)}cap(c,start);
+ const a=(start+dir*16)*Math.PI/180,px=cx+r*Math.cos(a),py=cy-r*Math.sin(a);c.font='600 19px "Roboto Condensed",Arial Narrow';const tw=c.measureText(val).width,pw=18+22+4+tw,ph=30,x0=px-pw/2;let x1=x0;{const dy=Math.abs(py-cy)+ph/4,hw=Math.sqrt(208*208-dy*dy)-6;if(x1+pw>cx+hw)x1=cx+hw-pw;if(x1<cx-hw)x1=cx-hw;}
+ c.fillStyle=hex(col);c.beginPath();c.roundRect(x1,py-ph/2,pw,ph,ph/2);c.fill();
+ const img=document.getElementById(ic);c.drawImage(img,x1+9,py-11,22,22);T(c,val,x1+9+22+4,py+1,19,"#1B1B1B","left",600)}
+function face(d){const cv=document.createElement("canvas");cv.width=cv.height=416;const c=cv.getContext("2d");c.fillStyle="#000";c.fillRect(0,0,416,416);
+ if(d.aod){c.font='700 74px "Roboto Condensed",Arial Narrow';T(c,"10",cx+6,cy-3-32,74,"#6E6A64","center",700);T(c,"09",cx+6,cy-3+32,74,"#6E6A64","center",700);return cv}
+ quad(c,100,1,(d.hr-40)/140,grad(G.HR,d.hr),"heart",""+d.hr);
+ quad(c,80,-1,d.bb/100,grad(G.BB,d.bb),"bolt",""+d.bb);
+ quad(c,260,-1,d.cal/500,grad(G.CAL,d.cal/5),"flame",""+d.cal);
+ quad(c,280,1,d.st/10000,grad(G.ST,d.st/100),"steps",d.st>=1000?Math.floor(d.st/1000)+","+String(d.st%1000).padStart(3,"0"):""+d.st);
+ const bc=hex(grad(G.BAT,d.bat)),by=cy-136,txt=d.bat+"%";c.font='500 19px "Roboto Condensed",Arial Narrow';const tw=c.measureText(txt).width,bx=cx-(24+9+tw)/2;
+ c.strokeStyle=c.fillStyle=bc;c.lineWidth=2;c.beginPath();c.roundRect(bx,by-6,24,12,3);c.stroke();c.fillRect(bx+24,by-3,3,6);c.fillRect(bx+3,by-3,18*d.bat/100,6);T(c,txt,bx+33,by,19,bc,"left");
+ T(c,d.h,cx,cy+2-56,128,"#FFF4E3","center",700);T(c,d.m,cx,cy+2+56,128,"#FFF4E3","center",700);
+ c.font='700 128px "Roboto Condensed",Arial Narrow';const wm=Math.max(c.measureText(d.h).width,c.measureText(d.m).width),dx=cx+wm/2+18;
+ c.fillStyle="#9A9A9A";[-16,16].forEach(o=>{c.beginPath();c.arc(dx,cy+2+o,8,0,7);c.fill()});
+ T(c,d.date,cx,cy+136,25,"#E8E2D8");return cv}
+const states=[
+ {h:"07",m:"12",date:"MER 16 DÉC",hr:52,bb:94,cal:18,st:240,bat:96,cap:"Réveil<br>FC basse · Body Battery pleine · peu de pas"},
+ {h:"13",m:"45",date:"MER 16 DÉC",hr:96,bb:58,cal:260,st:5820,bat:54,cap:"Mi-journée<br>valeurs intermédiaires"},
+ {h:"18",m:"30",date:"MER 16 DÉC",hr:158,bb:14,cal:610,st:13400,bat:17,cap:"Après le sport<br>FC haute · Body Battery basse · objectifs atteints"},
+ {aod:1,cap:"Always-On<br>minimal, anti-marquage"}];
+window.onload=()=>states.forEach(st=>{const f=document.createElement("figure");f.appendChild(face(st));const fc=document.createElement("figcaption");fc.innerHTML=st.cap;f.appendChild(fc);document.body.appendChild(f)});
+</script>
+<div style="display:none"><img id="heart" src="../resources/drawables/icon_heart.png"><img id="bolt" src="../resources/drawables/icon_bolt.png"><img id="flame" src="../resources/drawables/icon_flame.png"><img id="steps" src="../resources/drawables/icon_steps.png"></div>
+</body></html>

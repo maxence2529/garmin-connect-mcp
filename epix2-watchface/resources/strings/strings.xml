@@ -1,11 +1,4 @@
 <strings>
-    <string id="AppName">Epix Pulse</string>
-    <string id="AccentTitle">Couleur d'accent</string>
-    <string id="SecondsTitle">Afficher les secondes</string>
-    <string id="Cyan">Cyan</string>
-    <string id="Orange">Orange</string>
-    <string id="Lime">Vert lime</string>
-    <string id="Red">Rouge</string>
-    <string id="Yellow">Jaune</string>
-    <string id="Violet">Violet</string>
+    <string id="AppName">Epix Pastel</string>
+    <string id="CalGoalTitle">Objectif calories actives (kcal)</string>
 </strings>

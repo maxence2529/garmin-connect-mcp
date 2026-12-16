@@ -1,3 +1,7 @@
 <drawables>
     <bitmap id="LauncherIcon" filename="launcher_icon.png"/>
+    <bitmap id="IconHeart" filename="icon_heart.png"/>
+    <bitmap id="IconBolt" filename="icon_bolt.png"/>
+    <bitmap id="IconFlame" filename="icon_flame.png"/>
+    <bitmap id="IconSteps" filename="icon_steps.png"/>
 </drawables>

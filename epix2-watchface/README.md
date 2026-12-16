@@ -1,23 +1,32 @@
-# Epix Pulse — cadran Connect IQ pour Garmin Epix 2
+# Epix Pastel — cadran Connect IQ pour Garmin Epix 2
 
-Cadran AMOLED pensé pour l'Epix 2 (416 px) et compatible Epix Pro 42/47/51 mm (mise à l'échelle automatique).
+Cadran AMOLED en 4 quadrants pastel pour l'Epix 2 (416 px), compatible Epix Pro 42/47/51 mm (mise à l'échelle automatique).
 
 ![Aperçu](preview/apercu.png)
 
 ## Ce qu'il affiche
 
-| Zone | Donnée |
-|---|---|
-| Centre | Heure XXL (heures blanches, minutes en couleur d'accent) + secondes |
-| Arc gauche | Progression des pas vers l'objectif du jour (vert quand atteint) |
-| Arc droit | Body Battery (vert > 50, jaune > 25, rouge sinon) |
-| Haut | Point connexion téléphone + nombre de notifications, date |
-| Ligne du bas | Fréquence cardiaque, calories, température météo (°C/°F selon la montre) |
-| Bas | Batterie de la montre |
+| Zone | Donnée | Couleur selon la valeur |
+|---|---|---|
+| Arc haut-gauche | Fréquence cardiaque | rouge clair au repos → rouge foncé vif quand elle monte (50 → 170 bpm) |
+| Arc haut-droite | Body Battery | vert (100) → jaune → orange → rouge (0) |
+| Arc bas-gauche | Calories actives | pêche pâle → orange vif à l'objectif |
+| Arc bas-droite | Pas | blanc à 0 pas → bleu à l'objectif du jour |
+| Haut | Batterie de la montre | vert → jaune → orange → rouge |
+| Centre | Heure empilée (heures / minutes) + date | crème |
 
-**Mode Always-On** : heure réduite en gris, sans arcs, décalée chaque minute — respecte la règle anti‑marquage AMOLED de Garmin (< 10 % de pixels allumés) et économise la batterie.
+Les couleurs sont **interpolées en continu** (pas de saut brusque). La partie non remplie de chaque arc reprend la même teinte, très assombrie.
 
-**Réglages** (app Connect IQ sur le téléphone) : couleur d'accent (cyan, orange, vert lime, rouge, jaune, violet) et affichage des secondes. Le format 12 h / 24 h suit celui de la montre.
+**Calories actives** : Connect IQ ne donne que les calories totales ; le cadran retire le métabolisme de base écoulé depuis minuit (formule Mifflin‑St Jeor, à partir de ton profil Garmin : poids, taille, âge, sexe). L'objectif se règle dans l'app Connect IQ (500 kcal par défaut).
+
+**Mode Always-On** : heure seule en gris, décalée chaque minute (anti‑marquage AMOLED, < 10 % de pixels allumés).
+
+## Personnaliser
+
+Tout est en haut de `source/EpixFaceView.mc` :
+- `GRAD_HR`, `GRAD_BB`, `GRAD_STEPS`, `GRAD_CAL`, `GRAD_BATT` : paliers `[valeur, couleur, …]` des dégradés.
+- `HR_MIN` / `HR_MAX` : plage de l'arc de fréquence cardiaque.
+- `TIME_LINE_SPACING` : écart entre heures et minutes (à ajuster si elles se chevauchent dans le simulateur).
 
 ## Compiler et installer
 
@@ -32,7 +41,7 @@ Cadran AMOLED pensé pour l'Epix 2 (416 px) et compatible Epix Pro 42/47/51 mm (
 En ligne de commande (SDK dans le PATH) :
 
 ```bash
-monkeyc -d epix2 -f monkey.jungle -o EpixPulse.prg -y /chemin/developer_key.der
+monkeyc -d epix2 -f monkey.jungle -o EpixPastel.prg -y /chemin/developer_key.der
 ```
 
 ## Structure

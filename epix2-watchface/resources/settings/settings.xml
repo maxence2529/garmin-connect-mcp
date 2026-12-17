@@ -1,4 +1,10 @@
 <settings>
+    <setting propertyKey="@Properties.Layout" title="@Strings.LayoutTitle">
+        <settingConfig type="list">
+            <listEntry value="0">@Strings.LayoutStacked</listEntry>
+            <listEntry value="1">@Strings.LayoutHorizontal</listEntry>
+        </settingConfig>
+    </setting>
     <setting propertyKey="@Properties.ActiveCalGoal" title="@Strings.CalGoalTitle">
         <settingConfig type="numeric" min="100" max="3000"/>
     </setting>

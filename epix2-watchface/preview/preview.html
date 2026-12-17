@@ -26,24 +26,39 @@ function quad(c,start,dir,pct,col,ic,val){pct=Math.max(0,Math.min(1,pct));const 
  const a=(start+dir*16)*Math.PI/180,px=cx+r*Math.cos(a),py=cy-r*Math.sin(a);const tw=bw('pill',val),pw=18+22+4+tw,ph=30,x0=px-pw/2;let x1=x0;{const dy=Math.abs(py-cy)+ph/4,hw=Math.sqrt(208*208-dy*dy)-6;if(x1+pw>cx+hw)x1=cx+hw-pw;if(x1<cx-hw)x1=cx-hw;}
  c.fillStyle=hex(col);c.beginPath();c.roundRect(x1,py-ph/2,pw,ph,ph/2);c.fill();
  const img=document.getElementById(ic);c.drawImage(img,x1+9,py-11,22,22);bm(c,"pill",val,x1+9+22+4,py,"#1B1B1B","left")}
+function rr(c,x,y,w,h,r,fill){c.beginPath();c.roundRect(x,y,w,h,r);fill?c.fill():c.stroke()}
+function batt(c,x,y,k,p,col){const bw=24*k,bh=12*k,nub=3*k,x0=x-(bw+nub)/2,ins=3*k;c.strokeStyle=c.fillStyle=col;c.lineWidth=Math.floor(2*k);
+ rr(c,x0,y-bh/2,bw,bh,3*k);rr(c,x0+bw,y-bh/4,nub,bh/2,1,1);const f=(bw-2*ins)*p/100;if(f>=1)rr(c,x0+ins,y-bh/2+ins,f,bh-2*ins,1.5*k,1)}
+function cal(c,x,y,k,day){const w=40*k,h=38*k,x0=x-w/2,y0=y-h/2,rad=7*k,band=11*k;c.strokeStyle="#E8E2D8";c.lineWidth=Math.floor(2.5*k+0.5);rr(c,x0,y0,w,h,rad);
+ c.fillStyle="#C9B8FF";rr(c,x0,y0,w,band+rad,rad,1);c.fillStyle="#000";c.fillRect(x0+2*k,y0+band,w-4*k,rad+1);
+ c.fillStyle="#E8E2D8";rr(c,x0+w*0.28-2*k,y0-5*k,4*k,9*k,2*k,1);rr(c,x0+w*0.72-2*k,y0-5*k,4*k,9*k,2*k,1);
+ if(day!=null)bm(c,"pill",""+day,x,y0+band+(h-band)/2,"#E8E2D8")}
 function face(d){const cv=document.createElement("canvas");cv.width=cv.height=416;const c=cv.getContext("2d");c.fillStyle="#000";c.fillRect(0,0,416,416);
  if(d.aod){const sa=BMF.aod.lh*1.14/2;bm(c,"aod","10",cx+6,cy-3-sa,"#6E6A64");bm(c,"aod","09",cx+6,cy-3+sa,"#6E6A64");return cv}
  quad(c,100,1,(d.hr-40)/140,grad(G.HR,d.hr),"heart",""+d.hr);
  quad(c,80,-1,d.bb/100,grad(G.BB,d.bb),"bolt",""+d.bb);
  quad(c,260,-1,d.cal/500,grad(G.CAL,d.cal/5),"flame",""+d.cal);
  quad(c,280,1,d.st/10000,grad(G.ST,d.st/100),"steps",d.st>=1000?Math.floor(d.st/1000)+","+String(d.st%1000).padStart(3,"0"):""+d.st);
- const bc=hex(grad(G.BAT,d.bat)),by=cy-136,txt=d.bat+"%";const tw=bw('pill',txt),bx=cx-(24+9+tw)/2;
- c.strokeStyle=c.fillStyle=bc;c.lineWidth=2;c.beginPath();c.roundRect(bx,by-6,24,12,3);c.stroke();c.fillRect(bx+24,by-3,3,6);c.fillRect(bx+3,by-3,18*d.bat/100,6);bm(c,"pill",txt,bx+33,by,bc,"left");
- const st=BMF.time.lh*1.14/2;bm(c,"time",d.h,cx,cy+2-st,"#FFF4E3");bm(c,"time",d.m,cx,cy+2+st,"#FFF4E3");
- const wm=Math.max(bw("time",d.h),bw("time",d.m)),dx=cx+wm/2+18;
- c.fillStyle="#9A9A9A";[-16,16].forEach(o=>{c.beginPath();c.arc(dx,cy+2+o,8,0,7);c.fill()});
- bm(c,"date",d.date,cx,cy+124,"#E8E2D8");return cv}
+ const bc=hex(grad(G.BAT,d.bat)),bs=d.bat+"%";
+ if(d.lay==1){ // heure horizontale
+  const gap=28,wh=bw("timeh",d.h),wm=bw("timeh",d.m),x0=cx-(wh+gap+wm)/2;
+  bm(c,"timeh",d.h,x0,cy,"#FFF4E3","left");bm(c,"timeh",d.m,x0+wh+gap,cy,"#FFF4E3","left");
+  c.fillStyle="#9A9A9A";[-15,15].forEach(o=>{c.beginPath();c.arc(x0+wh+gap/2,cy+o,6,0,7);c.fill()});
+  const tw=bw("date",bs),bx=cx-(24+3+8+tw)/2,by=cy-90;batt(c,bx+12,by,1,d.bat,bc);bm(c,"date",bs,bx+24+11,by,bc,"left");
+  const ds=d.date,dw=bw("date",ds),dx=cx-(22+9+dw)/2,dy=cy+92;cal(c,dx+11,dy,0.55,null);bm(c,"date",ds,dx+22+9,dy,"#E8E2D8","left");
+ } else { // empilée + côtés
+  const st=BMF.time.lh*1.14/2;bm(c,"time",d.h,cx,cy+2-st,"#FFF4E3");bm(c,"time",d.m,cx,cy+2+st,"#FFF4E3");
+  const lx=cx-126;batt(c,lx,cy-24,1.5,d.bat,bc);bm(c,"date",bs,lx,cy+18,bc);
+  const rx=cx+126;cal(c,rx,cy-24,1,d.day);bm(c,"date",d.dn,rx,cy+18,"#E8E2D8");bm(c,"date",d.mo,rx,cy+44,"#E8E2D8");
+ }
+ return cv}
+const B={date:"MER 16 DÉC",dn:"MER",mo:"DÉC",day:16};
 const states=[
- {h:"07",m:"12",date:"MER 16 DÉC",hr:52,bb:94,cal:18,st:240,bat:96,cap:"Réveil<br>FC basse · Body Battery pleine · peu de pas"},
- {h:"13",m:"45",date:"MER 16 DÉC",hr:96,bb:58,cal:260,st:5820,bat:54,cap:"Mi-journée<br>valeurs intermédiaires"},
- {h:"18",m:"30",date:"MER 16 DÉC",hr:158,bb:14,cal:610,st:13400,bat:17,cap:"Après le sport<br>FC haute · Body Battery basse · objectifs atteints"},
- {aod:1,cap:"Always-On<br>minimal, anti-marquage"}];
+ {...B,lay:0,h:"07",m:"12",hr:52,bb:94,cal:18,st:240,bat:96,cap:"Disposition 1 · réveil<br>batterie à gauche, date à droite"},
+ {...B,lay:0,h:"18",m:"30",hr:158,bb:14,cal:610,st:13400,bat:17,cap:"Disposition 1 · après le sport"},
+ {...B,lay:1,h:"13",m:"45",hr:96,bb:58,cal:260,st:5820,bat:54,cap:"Disposition 2 · mi-journée<br>heure horizontale"},
+ {...B,lay:1,h:"18",m:"30",hr:158,bb:14,cal:610,st:13400,bat:17,cap:"Disposition 2 · après le sport"}];
 window.onload=()=>states.forEach(st=>{const f=document.createElement("figure");f.appendChild(face(st));const fc=document.createElement("figcaption");fc.innerHTML=st.cap;f.appendChild(fc);document.body.appendChild(f)});
 </script>
-<div style="display:none"><img id="heart" src="../resources/drawables/icon_heart.png"><img id="bolt" src="../resources/drawables/icon_bolt.png"><img id="flame" src="../resources/drawables/icon_flame.png"><img id="steps" src="../resources/drawables/icon_steps.png"><img id="f_time" src="../resources/fonts/time.png"><img id="f_aod" src="../resources/fonts/aod.png"><img id="f_date" src="../resources/fonts/date.png"><img id="f_pill" src="../resources/fonts/pill.png"></div>
+<div style="display:none"><img id="heart" src="../resources/drawables/icon_heart.png"><img id="bolt" src="../resources/drawables/icon_bolt.png"><img id="flame" src="../resources/drawables/icon_flame.png"><img id="steps" src="../resources/drawables/icon_steps.png"><img id="f_time" src="../resources/fonts/time.png"><img id="f_timeh" src="../resources/fonts/timeh.png"><img id="f_aod" src="../resources/fonts/aod.png"><img id="f_date" src="../resources/fonts/date.png"><img id="f_pill" src="../resources/fonts/pill.png"></div>
 </body></html>

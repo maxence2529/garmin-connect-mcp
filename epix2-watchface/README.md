@@ -12,12 +12,16 @@ Cadran AMOLED en 4 quadrants pastel pour l'Epix 2 (416 px), compatible Epix Pro 
 | Arc haut-droite | Body Battery | vert (100) → jaune → orange → rouge (0) |
 | Arc bas-gauche | Calories actives | pêche pâle → orange vif à l'objectif |
 | Arc bas-droite | Pas | blanc à 0 pas → bleu à l'objectif du jour |
-| Haut | Batterie de la montre | vert → jaune → orange → rouge |
-| Centre | Heure empilée (heures / minutes) + date | crème |
+| Batterie | Pile dessinée + % | vert → jaune → orange → rouge |
+| Date | Logo calendrier + jour et mois | crème, bandeau lavande |
+
+**Deux dispositions** (réglage « Disposition » dans l'app Connect IQ) :
+1. *Heure empilée* (par défaut) : heures au-dessus des minutes, batterie à gauche, calendrier avec le numéro du jour à droite.
+2. *Heure horizontale* : `HH:MM` sur une ligne, batterie au-dessus, date avec logo calendrier en dessous.
 
 Les couleurs sont **interpolées en continu** (pas de saut brusque). La partie non remplie de chaque arc reprend la même teinte, très assombrie.
 
-**Calories actives** : Connect IQ ne donne que les calories totales ; le cadran retire le métabolisme de base écoulé depuis minuit (formule Mifflin‑St Jeor, à partir de ton profil Garmin : poids, taille, âge, sexe). L'objectif se règle dans l'app Connect IQ (500 kcal par défaut).
+**Calories actives** : Connect IQ ne donne que les calories totales ; le cadran retire le métabolisme de base écoulé depuis minuit (formule Mifflin‑St Jeor, à partir de ton profil Garmin : poids, taille, âge, sexe). L'objectif se règle dans l'app Connect IQ (500 kcal par défaut), comme la disposition.
 
 **Mode Always-On** : heure seule en gris, décalée chaque minute (anti‑marquage AMOLED, < 10 % de pixels allumés).
 

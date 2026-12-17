@@ -1,4 +1,7 @@
 <strings>
     <string id="AppName">Epix Pastel</string>
     <string id="CalGoalTitle">Objectif calories actives (kcal)</string>
+    <string id="LayoutTitle">Disposition</string>
+    <string id="LayoutStacked">Heure empilée, batterie et date sur les côtés</string>
+    <string id="LayoutHorizontal">Heure horizontale</string>
 </strings>

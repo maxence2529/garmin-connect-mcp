@@ -36,7 +36,7 @@ const COLOR_INK   = 0x1B1B1B; // texte dans les pastilles
 const COLOR_DOTS  = 0x9A9A9A;
 
 const ARC_SWEEP = 72;          // longueur angulaire de chaque arc
-const TIME_LINE_SPACING = 0.80; // écart vertical heures/minutes (x hauteur de police)
+const TIME_LINE_SPACING = 1.14; // écart vertical heures/minutes (x hauteur des chiffres)
 
 //! Cadran "Epix Pastel" — 4 arcs en quadrants dont la couleur suit la donnée.
 //!   haut-gauche : fréquence cardiaque   haut-droite : Body Battery
@@ -50,6 +50,13 @@ class EpixFaceView extends WatchUi.WatchFace {
     private var _iconFlame as WatchUi.BitmapResource?;
     private var _iconSteps as WatchUi.BitmapResource?;
 
+    // Polices Nunito (bitmap, générées par tools/make_fonts.py).
+    // Les polices système servent de secours si le chargement échoue.
+    private var _fTime as Graphics.FontType = Graphics.FONT_NUMBER_THAI_HOT;
+    private var _fAod  as Graphics.FontType = Graphics.FONT_NUMBER_MEDIUM;
+    private var _fDate as Graphics.FontType = Graphics.FONT_SMALL;
+    private var _fPill as Graphics.FontType = Graphics.FONT_XTINY;
+
     function initialize() {
         WatchFace.initialize();
     }
@@ -59,6 +66,10 @@ class EpixFaceView extends WatchUi.WatchFace {
         _iconBolt  = WatchUi.loadResource(Rez.Drawables.IconBolt) as WatchUi.BitmapResource;
         _iconFlame = WatchUi.loadResource(Rez.Drawables.IconFlame) as WatchUi.BitmapResource;
         _iconSteps = WatchUi.loadResource(Rez.Drawables.IconSteps) as WatchUi.BitmapResource;
+        _fTime = WatchUi.loadResource(Rez.Fonts.TimeFont) as WatchUi.FontResource;
+        _fAod  = WatchUi.loadResource(Rez.Fonts.AodFont) as WatchUi.FontResource;
+        _fDate = WatchUi.loadResource(Rez.Fonts.DateFont) as WatchUi.FontResource;
+        _fPill = WatchUi.loadResource(Rez.Fonts.PillFont) as WatchUi.FontResource;
     }
 
     function onEnterSleep() as Void {
@@ -133,7 +144,7 @@ class EpixFaceView extends WatchUi.WatchFace {
         drawBattery(dc, cx, cy - (136 * s), s);
 
         // ---- Heure empilée + date -----------------------------------------
-        drawStackedTime(dc, clock, settings, cx, cy + (2 * s), s, Graphics.FONT_NUMBER_THAI_HOT,
+        drawStackedTime(dc, clock, settings, cx, cy + (2 * s), s, _fTime,
             COLOR_TIME, true);
 
         var info = Gregorian.info(Time.now(), Time.FORMAT_MEDIUM);
@@ -141,7 +152,7 @@ class EpixFaceView extends WatchUi.WatchFace {
             (info.day_of_week as String).toUpper(), info.day, (info.month as String).toUpper()
         ]);
         dc.setColor(COLOR_DATE, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, cy + (136 * s), Graphics.FONT_SMALL, dateStr,
+        dc.drawText(cx, cy + (124 * s), _fDate, dateStr,
             Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 
@@ -152,7 +163,7 @@ class EpixFaceView extends WatchUi.WatchFace {
                                   cx as Number, cy as Number, s as Float) as Void {
         var ox = (((clock.min * 7) % 9) - 4) * 3 * s;
         var oy = (((clock.min * 5) % 9) - 4) * 3 * s;
-        drawStackedTime(dc, clock, settings, cx + ox, cy + oy, s, Graphics.FONT_NUMBER_MEDIUM,
+        drawStackedTime(dc, clock, settings, cx + ox, cy + oy, s, _fAod,
             0x6E6A64, false);
     }
 
@@ -192,7 +203,7 @@ class EpixFaceView extends WatchUi.WatchFace {
         var a = Math.toRadians(start + dir * 16);
         var px = cx + r * Math.cos(a);
         var py = cy - r * Math.sin(a);
-        var font = Graphics.FONT_XTINY;
+        var font = _fPill;
         var iconW = icon == null ? 0 : icon.getWidth();
         var tw = dc.getTextWidthInPixels(value, font);
         var gap = 4 * s;
@@ -257,7 +268,7 @@ class EpixFaceView extends WatchUi.WatchFace {
         var pct = System.getSystemStats().battery;
         var color = gradient(GRAD_BATT, pct);
         var txt = pct.toNumber().toString() + "%";
-        var font = Graphics.FONT_XTINY;
+        var font = _fPill;
         var bw = 24 * s;
         var bh = 12 * s;
         var tw = dc.getTextWidthInPixels(txt, font);

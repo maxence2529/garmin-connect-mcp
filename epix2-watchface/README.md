@@ -21,6 +21,14 @@ Les couleurs sont **interpolées en continu** (pas de saut brusque). La partie n
 
 **Mode Always-On** : heure seule en gris, décalée chaque minute (anti‑marquage AMOLED, < 10 % de pixels allumés).
 
+## Typographie
+
+Tout le cadran utilise **Nunito** (terminaisons arrondies, sans effet cartoon), en graisses 800–900. Connect IQ n'acceptant pas les polices TTF, elles sont converties en polices bitmap (`resources*/fonts/`) par `tools/make_fonts.py`, avec une taille adaptée à chaque écran : Epix 2 / Pro 47 mm (416 px), Pro 42 mm (390 px) et Pro 51 mm (454 px).
+
+Pour changer une taille ou une graisse : modifie la liste `FONTS` dans `tools/make_fonts.py`, puis lance `python3 tools/make_fonts.py` (nécessite Pillow).
+
+Nunito est distribuée sous licence SIL Open Font License 1.1 (`tools/nunito/OFL.txt`).
+
 ## Personnaliser
 
 Tout est en haut de `source/EpixFaceView.mc` :
@@ -51,6 +59,9 @@ manifest.xml              appareils ciblés, permission SensorHistory (Body Batt
 monkey.jungle
 source/EpixFaceApp.mc     point d'entrée
 source/EpixFaceView.mc    tout le dessin du cadran
-resources/                chaînes, icône, réglages utilisateur
+resources/                chaînes, icônes, polices, réglages utilisateur
+resources-epix2pro42mm/   polices pour l'écran 390 px
+resources-epix2pro51mm/   polices pour l'écran 454 px
+tools/                    générateur de polices + police Nunito source
 preview/                  maquette HTML + aperçu PNG (non embarqués dans le .prg)
 ```

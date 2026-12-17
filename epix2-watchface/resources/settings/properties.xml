@@ -1,4 +1,3 @@
 <properties>
     <property id="ActiveCalGoal" type="number">500</property>
-    <property id="Layout" type="number">0</property>
 </properties>

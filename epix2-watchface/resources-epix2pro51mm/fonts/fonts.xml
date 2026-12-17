@@ -1,6 +1,5 @@
 <fonts>
     <font id="TimeFont" filename="time.fnt" antialias="true"/>
-    <font id="TimeHFont" filename="timeh.fnt" antialias="true"/>
     <font id="AodFont" filename="aod.fnt" antialias="true"/>
     <font id="DateFont" filename="date.fnt" antialias="true"/>
     <font id="PillFont" filename="pill.fnt" antialias="true"/>

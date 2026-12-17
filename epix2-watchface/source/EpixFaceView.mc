@@ -42,7 +42,7 @@ const TIME_LINE_SPACING = 1.14; // écart vertical heures/minutes (x hauteur des
 //! Cadran "Epix Pastel" — 4 arcs en quadrants dont la couleur suit la donnée.
 //!   haut-gauche : fréquence cardiaque   haut-droite : Body Battery
 //!   bas-gauche  : calories actives      bas-droite  : pas
-//!   centre : heure (empilée ou horizontale), batterie et date — voir réglage « Disposition »
+//!   centre : heure empilée, batterie à gauche, calendrier + date à droite
 class EpixFaceView extends WatchUi.WatchFace {
 
     private var _awake as Boolean = true;
@@ -54,7 +54,6 @@ class EpixFaceView extends WatchUi.WatchFace {
     // Polices Nunito (bitmap, générées par tools/make_fonts.py).
     // Les polices système servent de secours si le chargement échoue.
     private var _fTime as Graphics.FontType = Graphics.FONT_NUMBER_THAI_HOT;
-    private var _fTimeH as Graphics.FontType = Graphics.FONT_NUMBER_HOT;
     private var _fAod  as Graphics.FontType = Graphics.FONT_NUMBER_MEDIUM;
     private var _fDate as Graphics.FontType = Graphics.FONT_SMALL;
     private var _fPill as Graphics.FontType = Graphics.FONT_XTINY;
@@ -69,7 +68,6 @@ class EpixFaceView extends WatchUi.WatchFace {
         _iconFlame = WatchUi.loadResource(Rez.Drawables.IconFlame) as WatchUi.BitmapResource;
         _iconSteps = WatchUi.loadResource(Rez.Drawables.IconSteps) as WatchUi.BitmapResource;
         _fTime = WatchUi.loadResource(Rez.Fonts.TimeFont) as WatchUi.FontResource;
-        _fTimeH = WatchUi.loadResource(Rez.Fonts.TimeHFont) as WatchUi.FontResource;
         _fAod  = WatchUi.loadResource(Rez.Fonts.AodFont) as WatchUi.FontResource;
         _fDate = WatchUi.loadResource(Rez.Fonts.DateFont) as WatchUi.FontResource;
         _fPill = WatchUi.loadResource(Rez.Fonts.PillFont) as WatchUi.FontResource;
@@ -143,7 +141,7 @@ class EpixFaceView extends WatchUi.WatchFace {
         drawQuadrant(dc, cx, cy, r, pen, s, 280, 1, stepPct, gradient(GRAD_STEPS, stepPct * 100.0),
             _iconSteps, formatThousands(steps));
 
-        // ---- Heure, batterie, date selon la disposition choisie ----------
+        // ---- Heure, batterie, date ---------------------------------------
         var info = Gregorian.info(Time.now(), Time.FORMAT_MEDIUM);
         var dayName = (info.day_of_week as String).toUpper();
         var month = (info.month as String).toUpper();
@@ -152,43 +150,19 @@ class EpixFaceView extends WatchUi.WatchFace {
         var battStr = batt.toNumber().toString() + "%";
         var just = Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER;
 
-        if (getNumberProp("Layout", 0) == 1) {
-            // Disposition 2 : heure horizontale, batterie au-dessus, date en dessous
-            drawHorizontalTime(dc, clock, settings, cx, cy, s);
+        // Heure empilée, batterie à gauche, date (calendrier) à droite
+        drawStackedTime(dc, clock, settings, cx, cy + (2 * s), s, _fTime, COLOR_TIME, false);
 
-            var bw = 24 * s;
-            var tw = dc.getTextWidthInPixels(battStr, _fDate);
-            var bx = cx - (bw + 3 * s + 8 * s + tw) / 2;
-            var by = cy - (90 * s);
-            drawBatteryIcon(dc, bx + bw / 2, by, s, 1.0, batt, battColor);
-            dc.setColor(battColor, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(bx + bw + 11 * s, by, _fDate, battStr,
-                Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+        var lx = cx - (126 * s);
+        drawBatteryIcon(dc, lx, cy - (24 * s), s, 1.5, batt, battColor);
+        dc.setColor(battColor, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(lx, cy + (18 * s), _fDate, battStr, just);
 
-            var dateStr = Lang.format("$1$ $2$ $3$", [dayName, info.day, month]);
-            var iw = 22 * s;
-            var dw = dc.getTextWidthInPixels(dateStr, _fDate);
-            var dx = cx - (iw + 9 * s + dw) / 2;
-            var dy = cy + (92 * s);
-            drawCalendarIcon(dc, dx + iw / 2, dy, s, 0.55, null);
-            dc.setColor(COLOR_DATE, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(dx + iw + 9 * s, dy, _fDate, dateStr,
-                Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
-        } else {
-            // Disposition 1 : heure empilée, batterie à gauche, date à droite
-            drawStackedTime(dc, clock, settings, cx, cy + (2 * s), s, _fTime, COLOR_TIME, false);
-
-            var lx = cx - (126 * s);
-            drawBatteryIcon(dc, lx, cy - (24 * s), s, 1.5, batt, battColor);
-            dc.setColor(battColor, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(lx, cy + (18 * s), _fDate, battStr, just);
-
-            var rx = cx + (126 * s);
-            drawCalendarIcon(dc, rx, cy - (24 * s), s, 1.0, info.day as Number);
-            dc.setColor(COLOR_DATE, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(rx, cy + (18 * s), _fDate, dayName, just);
-            dc.drawText(rx, cy + (44 * s), _fDate, month, just);
-        }
+        var rx = cx + (126 * s);
+        drawCalendarIcon(dc, rx, cy - (24 * s), s, 1.0, info.day as Number);
+        dc.setColor(COLOR_DATE, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(rx, cy + (18 * s), _fDate, dayName, just);
+        dc.drawText(rx, cy + (44 * s), _fDate, month, just);
     }
 
     // =======================================================================
@@ -293,23 +267,6 @@ class EpixFaceView extends WatchUi.WatchFace {
             dc.fillCircle(dx, cy - 16 * s, 8 * s);
             dc.fillCircle(dx, cy + 16 * s, 8 * s);
         }
-    }
-
-    //! Heure sur une ligne : HH • MM (deux points ronds au centre)
-    private function drawHorizontalTime(dc as Dc, clock as System.ClockTime, settings as System.DeviceSettings,
-                                        cx as Number, cy as Number, s as Float) as Void {
-        var hm = timeStrings(clock, settings);
-        var gap = 28 * s;
-        var wh = dc.getTextWidthInPixels(hm[0], _fTimeH);
-        var wm = dc.getTextWidthInPixels(hm[1], _fTimeH);
-        var x0 = cx - (wh + gap + wm) / 2;
-        var just = Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER;
-        dc.setColor(COLOR_TIME, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(x0, cy, _fTimeH, hm[0], just);
-        dc.drawText(x0 + wh + gap, cy, _fTimeH, hm[1], just);
-        dc.setColor(COLOR_DOTS, Graphics.COLOR_TRANSPARENT);
-        dc.fillCircle(x0 + wh + gap / 2, cy - 15 * s, 6 * s);
-        dc.fillCircle(x0 + wh + gap / 2, cy + 15 * s, 6 * s);
     }
 
     //! Pile dessinée, centrée sur (x, y). k = facteur de taille (1.0 = 24 x 12 px).

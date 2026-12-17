@@ -20,7 +20,6 @@ DATE_CHARS = (" .-%0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZÀÂÄÇÉÈÊËÎÏÔÖ�
 # id, graisse, taille (px pour l'écran 416), caractères
 FONTS = [
     ("TimeFont", "time", 900, 124, "0123456789"),
-    ("TimeHFont", "timeh", 900, 106, "0123456789"),  # heure horizontale
     ("AodFont",  "aod",  800,  80, "0123456789"),
     ("DateFont", "date", 800,  25, DATE_CHARS),
     ("PillFont", "pill", 900,  21, "0123456789,.-%k"),

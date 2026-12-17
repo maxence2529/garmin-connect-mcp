@@ -54,10 +54,10 @@ function face(d){const cv=document.createElement("canvas");cv.width=cv.height=41
  return cv}
 const B={date:"MER 16 DÉC",dn:"MER",mo:"DÉC",day:16};
 const states=[
- {...B,lay:0,h:"07",m:"12",hr:52,bb:94,cal:18,st:240,bat:96,cap:"Disposition 1 · réveil<br>batterie à gauche, date à droite"},
- {...B,lay:0,h:"18",m:"30",hr:158,bb:14,cal:610,st:13400,bat:17,cap:"Disposition 1 · après le sport"},
- {...B,lay:1,h:"13",m:"45",hr:96,bb:58,cal:260,st:5820,bat:54,cap:"Disposition 2 · mi-journée<br>heure horizontale"},
- {...B,lay:1,h:"18",m:"30",hr:158,bb:14,cal:610,st:13400,bat:17,cap:"Disposition 2 · après le sport"}];
+ {...B,lay:0,h:"07",m:"12",hr:52,bb:94,cal:18,st:240,bat:96,cap:"Réveil<br>FC basse · Body Battery pleine · peu de pas"},
+ {...B,lay:0,h:"13",m:"45",hr:96,bb:58,cal:260,st:5820,bat:54,cap:"Mi-journée<br>valeurs intermédiaires"},
+ {...B,lay:0,h:"18",m:"30",hr:158,bb:14,cal:610,st:13400,bat:17,cap:"Après le sport<br>FC haute · Body Battery basse · objectifs atteints"},
+ {aod:1,cap:"Always-On<br>minimal, anti-marquage"}];
 window.onload=()=>states.forEach(st=>{const f=document.createElement("figure");f.appendChild(face(st));const fc=document.createElement("figcaption");fc.innerHTML=st.cap;f.appendChild(fc);document.body.appendChild(f)});
 </script>
 <div style="display:none"><img id="heart" src="../resources/drawables/icon_heart.png"><img id="bolt" src="../resources/drawables/icon_bolt.png"><img id="flame" src="../resources/drawables/icon_flame.png"><img id="steps" src="../resources/drawables/icon_steps.png"><img id="f_time" src="../resources/fonts/time.png"><img id="f_timeh" src="../resources/fonts/timeh.png"><img id="f_aod" src="../resources/fonts/aod.png"><img id="f_date" src="../resources/fonts/date.png"><img id="f_pill" src="../resources/fonts/pill.png"></div>

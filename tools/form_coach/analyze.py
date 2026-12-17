@@ -531,7 +531,7 @@ def main(argv=None) -> int:
         print(json.dumps({k: v for k, v in s.items() if k != "rep_details"}, ensure_ascii=False))
         for r in s["rep_details"]:
             print(f"  rep {r['idx']}: {r['start']:.1f}-{r['end']:.1f}s ROM {r['rom']}° "
-                  f"ext {r['extreme']}° excentrique {r["t_ecc"]}s concentrique {r["t_con"]}s "
+                  f"ext {r['extreme']}° excentrique {r['t_ecc']}s concentrique {r['t_con']}s "
                   f"note {r['score']} {r['extra']} {'; '.join(r['notes'])}")
     return 0
 

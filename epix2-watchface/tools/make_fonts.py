@@ -1,7 +1,14 @@
 #!/usr/bin/env python3
 """Génère les polices bitmap (format BMFont .fnt + .png) du cadran à partir de Nunito.
 
-Connect IQ n'accepte pas de TTF : il faut des polices bitmap. Les métriques sont
+Connect IQ n'accepte pas de TTF : il faut des polices bitmap.
+
+IMPORTANT : Garmin ignore le canal alpha des PNG de police. L'anti-crénelage est
+codé en niveaux de gris : pixel opaque, blanc = encre, noir = fond, gris = bord
+lissé (avec antialias="true" dans fonts.xml). Une copie avec alpha est aussi
+écrite dans preview/fonts/ pour l'aperçu HTML.
+
+Les métriques sont
 « serrées » : la hauteur de ligne va du haut du glyphe le plus haut à la ligne de
 base, pour que TEXT_JUSTIFY_VCENTER centre visuellement le texte.
 
@@ -17,24 +24,24 @@ W = {700: "nunito-latin-700-normal.woff", 800: "nunito-latin-800-normal.woff",
 
 DATE_CHARS = (" .-%0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZÀÂÄÇÉÈÊËÎÏÔÖÙÛÜ"
               "àâäçéèêëîïôöùûü")  # minuscules accentuées : au cas où toUpper() les laisse
-# id, graisse, taille (px pour l'écran 416), caractères
+# id, graisse, taille (px pour l'écran 416), caractères, espacement ajouté (px)
 FONTS = [
-    ("TimeFont", "time", 900, 124, "0123456789"),
-    ("AodFont",  "aod",  800,  80, "0123456789"),
-    ("DateFont", "date", 800,  25, DATE_CHARS),
-    ("PillFont", "pill", 900,  21, "0123456789,.-%k"),
+    ("TimeFont", "time", 800, 140, "0123456789", 2),
+    ("AodFont",  "aod",  800,  84, "0123456789", 1),
+    ("DateFont", "date", 700,  30, DATE_CHARS, 1),
+    ("PillFont", "pill", 800,  25, "0123456789,.-%k", 1),
 ]
 # dossier de ressources -> largeur d'écran
 TARGETS = {"resources": 416, "resources-epix2pro42mm": 390, "resources-epix2pro51mm": 454}
 
 
-def build(out_dir, name, weight, size, chars):
+def build(out_dir, name, weight, size, chars, track=0, preview_dir=None):
     font = ImageFont.truetype(os.path.join(HERE, "nunito", W[weight]), size)
     ascent, _ = font.getmetrics()
     glyphs = []
     for ch in chars:
         l, t, r, b = font.getbbox(ch)
-        adv = round(font.getlength(ch))
+        adv = round(font.getlength(ch)) + track
         if ch == " " or r <= l:
             glyphs.append((ch, None, 0, 0, 0, 0, adv))
             continue
@@ -63,7 +70,8 @@ def build(out_dir, name, weight, size, chars):
             break
         atlas_w *= 2
 
-    atlas = Image.new("RGBA", (atlas_w, atlas_h), (255, 255, 255, 0))
+    atlas = Image.new("RGB", (atlas_w, atlas_h), (0, 0, 0))            # montre
+    atlas_pv = Image.new("RGBA", (atlas_w, atlas_h), (255, 255, 255, 0))  # aperçu
     lines = []
     for g, (px, py) in zip(glyphs, pos):
         ch, img, ox, oy, _, _, adv = g
@@ -71,13 +79,16 @@ def build(out_dir, name, weight, size, chars):
             lines.append(f"char id={ord(ch)} x=0 y=0 width=0 height=0 xoffset=0 yoffset=0 "
                          f"xadvance={adv} page=0 chnl=15")
             continue
+        atlas.paste(Image.merge("RGB", (img, img, img)), (px, py))
         white = Image.new("RGBA", img.size, (255, 255, 255, 255))
         white.putalpha(img)
-        atlas.paste(white, (px, py))
+        atlas_pv.paste(white, (px, py))
         lines.append(f"char id={ord(ch)} x={px} y={py} width={img.width} height={img.height} "
                      f"xoffset={ox} yoffset={oy - ref_top} xadvance={adv} page=0 chnl=15")
 
     atlas.save(os.path.join(out_dir, f"{name}.png"))
+    if preview_dir:
+        atlas_pv.save(os.path.join(preview_dir, f"{name}.png"))
     with open(os.path.join(out_dir, f"{name}.fnt"), "w", encoding="utf-8") as f:
         f.write(f'info face="Nunito" size={size} bold=1 italic=0 charset="" unicode=1 '
                 f'stretchH=100 smooth=1 aa=1 padding=0,0,0,0 spacing=1,1\n')
@@ -94,8 +105,12 @@ def main():
         os.makedirs(out, exist_ok=True)
         k = width / 416.0
         xml = ["<fonts>"]
-        for rid, name, weight, size, chars in FONTS:
-            build(out, name, weight, round(size * k), chars)
+        pv = None
+        if width == 416:
+            pv = os.path.join(ROOT, "preview", "fonts")
+            os.makedirs(pv, exist_ok=True)
+        for rid, name, weight, size, chars, track in FONTS:
+            build(out, name, weight, round(size * k), chars, max(1, round(track * k)) if track else 0, pv)
             xml.append(f'    <font id="{rid}" filename="{name}.fnt" antialias="true"/>')
         xml.append("</fonts>")
         with open(os.path.join(out, "fonts.xml"), "w", encoding="utf-8") as f:

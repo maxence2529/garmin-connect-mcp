@@ -105,7 +105,7 @@ class EpixFaceView extends WatchUi.WatchFace {
         }
 
         var r = (w / 2) - (24 * s);
-        var pen = (17 * s).toNumber();
+        var pen = (18 * s).toNumber();
 
         // ---- Fréquence cardiaque (haut-gauche) ----------------------------
         var hr = getHeartRate();
@@ -153,16 +153,16 @@ class EpixFaceView extends WatchUi.WatchFace {
         // Heure empilée, batterie à gauche, date (calendrier) à droite
         drawStackedTime(dc, clock, settings, cx, cy + (2 * s), s, _fTime, COLOR_TIME, false);
 
-        var lx = cx - (126 * s);
-        drawBatteryIcon(dc, lx, cy - (24 * s), s, 1.5, batt, battColor);
+        var lx = cx - (130 * s);
+        drawBatteryIcon(dc, lx, cy - (26 * s), s, 1.75, batt, battColor);
         dc.setColor(battColor, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(lx, cy + (18 * s), _fDate, battStr, just);
+        dc.drawText(lx, cy + (20 * s), _fDate, battStr, just);
 
-        var rx = cx + (126 * s);
-        drawCalendarIcon(dc, rx, cy - (24 * s), s, 1.0, info.day as Number);
+        var rx = cx + (130 * s);
+        drawCalendarIcon(dc, rx, cy - (28 * s), s, 1.2, info.day as Number);
         dc.setColor(COLOR_DATE, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(rx, cy + (18 * s), _fDate, dayName, just);
-        dc.drawText(rx, cy + (44 * s), _fDate, month, just);
+        dc.drawText(rx, cy + (20 * s), _fDate, dayName, just);
+        dc.drawText(rx, cy + (50 * s), _fDate, month, just);
     }
 
     // =======================================================================
@@ -209,16 +209,16 @@ class EpixFaceView extends WatchUi.WatchFace {
         dc.setPenWidth(1);
 
         // Pastille posée sur le début de l'arc
-        var a = Math.toRadians(start + dir * 16);
+        var a = Math.toRadians(start + dir * 20);
         var px = cx + r * Math.cos(a);
         var py = cy - r * Math.sin(a);
         var font = _fPill;
         var iconW = icon == null ? 0 : icon.getWidth();
         var tw = dc.getTextWidthInPixels(value, font);
-        var gap = 4 * s;
-        var padX = 9 * s;
+        var gap = 5 * s;
+        var padX = 11 * s;
         var pw = padX * 2 + iconW + gap + tw;
-        var ph = 30 * s;
+        var ph = 36 * s;
         var x0 = px - pw / 2;
         // Garde la pastille entièrement à l'intérieur de l'écran rond
         var screenR = cx.toFloat();
@@ -228,6 +228,9 @@ class EpixFaceView extends WatchUi.WatchFace {
             if (x0 + pw > cx + halfW) { x0 = cx + halfW - pw; }
             if (x0 < cx - halfW) { x0 = cx - halfW; }
         }
+        // ... et de son côté de l'écran (pas de chevauchement avec sa voisine)
+        if (px < cx && x0 + pw > cx - 5 * s) { x0 = cx - 5 * s - pw; }
+        if (px > cx && x0 < cx + 5 * s) { x0 = cx + 5 * s; }
 
         dc.setColor(color, Graphics.COLOR_TRANSPARENT);
         dc.fillRoundedRectangle(x0, py - ph / 2, pw, ph, ph / 2);
@@ -410,6 +413,7 @@ class EpixFaceView extends WatchUi.WatchFace {
 
     private function formatThousands(n as Number) as String {
         if (n < 1000) { return n.toString(); }
+        if (n >= 10000) { return (n / 1000.0).format("%.1f") + "k"; }
         return (n / 1000).toString() + "," + (n % 1000).format("%03d");
     }
 
